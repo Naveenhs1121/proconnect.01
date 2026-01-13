@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>ProConnect - Admin Dashboard</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 250px;
+            background: #1e293b;
+            border-right: 1px solid #334155;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar h2 {
+            color: #38bdf8;
+            margin-bottom: 40px;
+        }
+
+        .nav-item {
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            cursor: pointer;
+            border-radius: 6px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background: #334155;
+            color: white;
+        }
+
+        .logout {
+            margin-top: auto;
+            color: #ef4444;
+        }
+
+        /* CONTENT */
+        .content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        /* STATS CARDS */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        /* TABLES */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #1e293b;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        th,
+        td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #334155;
+        }
+
+        th {
+            background: #0f172a;
+            color: #94a3b8;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        td {
+            color: #cbd5e1;
+        }
+
+        .action-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .action-btn.verify {
+            background: #22c55e;
+        }
+
+        .action-btn.delete {
+            background: #ef4444;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .badge.verified {
+            background: #059669;
+            color: #ecfdf5;
+        }
+
+        .badge.pending {
+            background: #d97706;
+            color: #fffbeb;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h2>ProConnect Admin</h2>
+        <div class="nav-item active" onclick="switchTab('dashboard')">Dashboard</div>
+        <div class="nav-item" onclick="switchTab('users')">Users</div>
+        <div class="nav-item" onclick="switchTab('pros')">Professionals</div>
+        <div class="nav-item logout" onclick="logout()">Logout</div>
+    </div>
+
+    <div class="content">
+        <!-- DASHBOARD STATS -->
+        <div id="dashboard" class="section active">
+            <h1 style="margin-bottom:20px">Overview</h1>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalUsers">-</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalPros">-</div>
+                    <div class="stat-label">Professionals</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalBookings">-</div>
+                    <div class="stat-label">Total Bookings</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalRevenue" style="color:#22c55e">-</div>
+                    <div class="stat-label">Revenue (₹)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- USERS TABLE -->
+        <div id="users" class="section">
+            <h1 style="margin-bottom:20px">User Management</h1>
+            <table id="usersTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="5" style="text-align:center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- PROFESSIONALS TABLE -->
+        <div id="pros" class="section">
+            <h1 style="margin-bottom:20px">Professional Verification</h1>
+            <table id="prosTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Service</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="5" style="text-align:center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Check Auth (Simple Role Check from LocalStorage not secure enough for real app but okay for demo)
+        // Ideally checking session via API call
+
+        loadStats();
+        loadUsers();
+        loadPros();
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/admin/stats');
+                const data = await res.json();
+                document.getElementById('totalUsers').innerText = data.totalUsers;
+                document.getElementById('totalPros').innerText = data.totalPros;
+                document.getElementById('totalBookings').innerText = data.totalBookings;
+                document.getElementById('totalRevenue').innerText = "₹" + data.totalRevenue.toLocaleString();
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch('/admin/users');
+                const list = await res.json();
+                const tbody = document.querySelector('#usersTable tbody');
+                tbody.innerHTML = '';
+                list.forEach(u => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>#${u.id}</td>
+                            <td>${u.name}</td>
+                            <td>${u.email}</td>
+                            <td><span class="badge ${u.role === 'ADMIN' ? 'verified' : 'pending'}">${u.role}</span></td>
+                            <td>
+                                ${u.role !== 'ADMIN' ? `<button class="action-btn delete" onclick="deleteUser(${u.id})">Delete</button>` : ''}
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadPros() {
+            try {
+                const res = await fetch('/admin/professionals');
+                const list = await res.json();
+                const tbody = document.querySelector('#prosTable tbody');
+                tbody.innerHTML = '';
+                list.forEach(p => {
+                    const verified = p.verified; // ensure getter matches JSON field
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>#${p.id}</td>
+                            <td>${p.name}<br><small style="color:#64748b">${p.email}</small></td>
+                            <td>${p.serviceType}</td>
+                            <td>
+                                ${verified ? '<span class="badge verified">Verified</span>' : '<span class="badge pending">Pending</span>'}
+                            </td>
+                            <td>
+                                ${!verified ? `<button class="action-btn verify" onclick="verifyPro(${p.id})">Verify</button>` : ''}
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function verifyPro(id) {
+            if (!confirm("Verify this professional?")) return;
+            await fetch(`/admin/verify/${id}`, { method: 'POST' });
+            loadPros();
+        }
+
+        async function deleteUser(id) {
+            if (!confirm("Are you sure? This cannot be undone.")) return;
+            await fetch(`/admin/user/${id}`, { method: 'DELETE' });
+            loadUsers();
+            loadStats(); // refresh stats
+        }
+
+        function logout() {
+            window.location.href = "/index.html"; // or login
+        }
+    </script>
+</body>
+
+</html>

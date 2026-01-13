@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProConnect Chat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --secondary: #64748b;
+            --bg-gray: #f8fafc;
+            --white: #ffffff;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--white);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            height: 80vh;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 20px;
+            background: var(--white);
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h2 {
+            margin: 0;
+            font-size: 1.25rem;
+            color: #1e293b;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #f1f5f9;
+        }
+
+        .message {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .message.sent {
+            align-self: flex-end;
+            background-color: var(--primary);
+            color: var(--white);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.received {
+            align-self: flex-start;
+            background-color: var(--white);
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-input-area {
+            padding: 20px;
+            background: var(--white);
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary);
+        }
+
+        button {
+            background-color: var(--primary);
+            color: var(--white);
+            border: none;
+            padding: 0 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            color: var(--secondary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            padding: 0;
+        }
+
+        .back-btn:hover {
+            color: var(--primary);
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <button class="back-btn" onclick="history.back()">← Back</button>
+            <h2 id="chatWith">Chat</h2>
+            <div style="width: 40px;"></div> <!-- Spacer -->
+        </div>
+        <div class="chat-messages" id="messageArea">
+            <!-- Messages will appear here -->
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        let stompClient = null;
+        let senderId = null;
+        let recipientId = null;
+
+        function getQueryParam(param) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(param);
+        }
+
+        function connect() {
+            senderId = localStorage.getItem('userId') || localStorage.getItem('proId');
+            // If logged in as user, recipient is proId param, if pro, recipient is userId param
+            // But to make it uniform, let's just use 'recipientId' param in URL
+            recipientId = getQueryParam('recipientId');
+
+            if (!senderId || !recipientId) {
+                alert("Missing user information.");
+                return;
+            }
+
+            const socket = new SockJS('/ws');
+            stompClient = Stomp.over(socket);
+
+            stompClient.connect({}, function (frame) {
+                console.log('Connected: ' + frame);
+
+                // Subscribe to the topic combining both IDs to ensure uniqueness and privacy (simplified)
+                // Ideally should be /user/queue/messages but we are doing custom topic
+                // Topic must strictly match what controller sends to: "/topic/messages/" + senderId + "/" + recipientId
+                // BUT wait, if I am the SENDER A and getting messages from B
+                // The controller sends to "/topic/messages/" + B + "/" + A
+                // So I should subscribe to that.
+
+                // Actually, let's just subscribe to my own "inbox" channel concept
+                // Or the unique conversation channel.
+                // In the controller: 
+                // messagingTemplate.convertAndSend("/topic/messages/" + chatMessage.getRecipientId() + "/" + chatMessage.getSenderId(), saved);
+
+                // So if I am A (senderId), and I want to receive messages from B (recipientId),
+                // I should subscribe to "/topic/messages/" + A + "/" + B
+
+                const subscriptionPath = '/topic/messages/' + senderId + '/' + recipientId;
+                console.log("Subscribing to: " + subscriptionPath);
+
+                stompClient.subscribe(subscriptionPath, function (chatMessage) {
+                    showMessage(JSON.parse(chatMessage.body));
+                });
+
+                // Also need to fetch history
+                fetchHistory();
+            });
+        }
+
+        function fetchHistory() {
+            fetch(`/messages/${senderId}/${recipientId}`)
+                .then(response => response.json())
+                .then(data => {
+                    const messageArea = document.getElementById('messageArea');
+                    messageArea.innerHTML = ''; // Clear current
+                    data.forEach(msg => showMessage(msg));
+                    scrollToBottom();
+                });
+        }
+
+        function sendMessage() {
+            const content = document.getElementById('messageInput').value.trim();
+            if (content && stompClient) {
+                const chatMessage = {
+                    senderId: senderId,
+                    recipientId: recipientId,
+                    content: content,
+                    timestamp: new Date().toISOString()
+                };
+                stompClient.send("/app/chat", {}, JSON.stringify(chatMessage));
+
+                // Removed optimistic update to fix duplication bug (we rely on the socket echo)
+
+                document.getElementById('messageInput').value = '';
+                scrollToBottom();
+            }
+        }
+
+        function showMessage(message, isSelfExplicit = false) {
+            const messageArea = document.getElementById('messageArea');
+            const messageElement = document.createElement('div');
+
+            // Determine if it is sent by me
+            const isSelf = isSelfExplicit || (message.senderId == senderId);
+
+            messageElement.classList.add('message');
+            messageElement.classList.add(isSelf ? 'sent' : 'received');
+            messageElement.innerText = message.content;
+
+            messageArea.appendChild(messageElement);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            const messageArea = document.getElementById('messageArea');
+            messageArea.scrollTop = messageArea.scrollHeight;
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', connect);
+
+    </script>
+</body>
+
+</html>

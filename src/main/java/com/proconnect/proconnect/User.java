@@ -39,4 +39,14 @@ public class User {
 
     public String getCity() { return city; }
     public void setCity(String city) { this.city = city; }
+
+    private String serviceType;
+    public String getServiceType() { return serviceType; }
+    public void setServiceType(String serviceType) { this.serviceType = serviceType; }
+
+    @jakarta.persistence.ElementCollection
+    private java.util.Set<Long> favoriteProIds = new java.util.HashSet<>();
+
+    public java.util.Set<Long> getFavoriteProIds() { return favoriteProIds; }
+    public void setFavoriteProIds(java.util.Set<Long> favoriteProIds) { this.favoriteProIds = favoriteProIds; }
 }

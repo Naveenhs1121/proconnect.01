@@ -157,7 +157,11 @@
             const password = passwordInput.value.trim();
 
             if (!email || !password) return showMsg("Fill both fields", false);
-            if (!gmailRegex.test(email)) return showMsg("Only @gmail.com is allowed", false);
+
+            // Allow admin email or gmail
+            if (email !== "admin@proconnect.com" && !gmailRegex.test(email)) {
+                return showMsg("Only @gmail.com is allowed (except Admin)", false);
+            }
 
             const body = { email, password };
 
@@ -176,8 +180,13 @@
                 const user = await res.json();
                 showMsg("Login success ✔", true);
 
-                // Redirect to user dashboard with userId in query
-                window.location.href = "/user-dashboard.html?userId=" + user.id;
+                if (user.role === 'ADMIN') {
+                    window.location.href = "/admin-dashboard.html";
+                } else {
+                    localStorage.setItem('userId', user.id); // Save for chat
+                    window.location.href = "/user-dashboard.html?userId=" + user.id;
+                }
+
             } catch (e) {
                 showMsg("Server error", false);
             }

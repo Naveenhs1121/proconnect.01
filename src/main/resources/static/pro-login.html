@@ -150,12 +150,13 @@
         }
 
         const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+        const proRegex = /^[a-zA-Z0-9._%+-]+@proconnect\.com$/;
 
         async function login() {
             const email = emailInput.value.trim();
             const password = passwordInput.value.trim();
             if (!email || !password) return showMsg("Fill both fields", false);
-            if (!gmailRegex.test(email)) return showMsg("Only @gmail.com is allowed", false);
+            if (!gmailRegex.test(email) && !proRegex.test(email)) return showMsg("Only @gmail.com or @proconnect.com allowed", false);
 
             const body = { email, password };
 
@@ -171,11 +172,16 @@
                     return showMsg("Login failed: " + t, false);
                 }
 
-                const user = await res.json();
+                const pro = await res.json();
                 showMsg("Login success ✔", true);
 
-                // Redirect to pro dashboard with user id
-                window.location.href = "/pro-dashboard.html?userId=" + user.id;
+                localStorage.setItem('proId', pro.id); // Save for chat
+
+                // Check if it's a Professional object (has userId) or User object (id is userId)
+                const redirectId = pro.userId ? pro.userId : pro.id;
+
+                // Redirect to pro dashboard with correct User ID
+                window.location.href = "/pro-dashboard.html?userId=" + redirectId;
             } catch (e) {
                 showMsg("Server error", false);
             }

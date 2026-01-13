@@ -37,6 +37,11 @@ public class OtpService {
 
         // Send OTP to email
         emailService.sendOtp(email, otpCode);
+        
+        // [DEMO ONLY] Log to console for easy access
+        System.out.println("\n==================================================");
+        System.out.println(" [DEMO] OTP for " + email + " : " + otpCode);
+        System.out.println("==================================================\n");
 
         return otpCode;
     }

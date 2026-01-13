@@ -74,9 +74,9 @@ public class UserController {
             }
     
             if ("PROFESSIONAL".equalsIgnoreCase(user.getRole())) {
-                Professional pro = professionalRepo.findByEmail(user.getEmail());
-                if (pro != null) {
-                    return ResponseEntity.ok(pro);
+                Optional<Professional> proOpt = professionalRepo.findByEmail(user.getEmail());
+                if (proOpt.isPresent()) {
+                    return ResponseEntity.ok(proOpt.get());
                 }
             }
     

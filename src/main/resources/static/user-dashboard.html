@@ -4,6 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <title>User Dashboard – ProConnect</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
     <style>
         * {
@@ -138,6 +142,8 @@
             display: flex;
             gap: 10px;
             margin-bottom: 22px;
+            flex-wrap: wrap;
+            align-items: center;
         }
 
         input,
@@ -158,6 +164,29 @@
             border-color: #22d3ee;
             outline: none;
         }
+
+        /* --- MODAL INPUTS --- */
+        .modal input,
+        .modal select,
+        .modal textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            background: #1e293b;
+            color: white;
+            outline: none;
+            color-scheme: dark;
+            /* Force dark calendar picker */
+        }
+
+        .modal input:focus,
+        .modal select:focus,
+        .modal textarea:focus {
+            border-color: #22c55e;
+            box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+        }
+
 
         button {
             background: #22c55e;
@@ -297,15 +326,102 @@
         .cancel-btn:hover {
             background: #64748b;
         }
+
+
+
+        /* --- NOTIFICATIONS --- */
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+            margin-right: 20px;
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            display: none;
+        }
+
+        .notification-dropdown {
+            position: absolute;
+            top: 50px;
+            right: 80px;
+            width: 300px;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            display: none;
+            z-index: 1000;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .notif-item {
+            padding: 12px;
+            border-bottom: 1px solid #334155;
+            font-size: 13px;
+            color: #e2e8f0;
+        }
+
+        .notif-item:last-child {
+            border-bottom: none;
+        }
+
+        .notif-item.unread {
+            background: #334155;
+        }
+
+        .notif-time {
+            font-size: 10px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
     </style>
+    <script>
+        window.onerror = function (msg, url, line, col, error) {
+            console.error("Global Error:", msg);
+            alert("CRITICAL ERROR:\n" + msg + "\nLine: " + line);
+            // Try to show in UI if body exists
+            if (document.body) {
+                const el = document.getElementById('popularCategoriesGrid');
+                if (el) el.innerHTML = "<p style='color:red; font-weight:bold; background:white; padding:10px;'>ERROR: " + msg + "</p>";
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 
 <body>
 
     <header>
         <div>ProConnect – User Dashboard</div>
-        <div id="logout" onclick="logout()">Logout</div>
+        <div style="display:flex; align-items:center;">
+            <div class="notification-bell" onclick="toggleNotifications()">
+                🔔
+                <div id="notifBadge" class="notification-badge">0</div>
+            </div>
+            <div id="logout" onclick="logout()">Logout</div>
+        </div>
     </header>
+
+    <div id="notificationDropdown" class="notification-dropdown">
+        <div style="padding:10px; text-align:center; color:#94a3b8">Loading...</div>
+    </div>
 
     <div class="container">
 
@@ -313,7 +429,10 @@
         <div class="tabs">
             <div class="tab active" onclick="switchTab('search')">Find Professionals</div>
             <div class="tab" onclick="switchTab('bookings')">My Bookings</div>
-            <div class="tab" onclick="switchTab('profile')">My Profile</div>
+            <button class="tab-btn" onclick="switchTab('messages')">Messages</button>
+            <button class="tab-btn" onclick="switchTab('favorites')">Favorites</button>
+            <button class="tab-btn" onclick="switchTab('profile')">My Profile</button>
+            <button class="tab-btn" style="color:#ef4444" onclick="logout()">Logout</button>
         </div>
 
         <!-- PROFILE SECTION -->
@@ -338,15 +457,28 @@
 
         <!-- SEARCH SECTION -->
         <div id="search-section" class="section active">
+            <h1 style="margin-bottom:20px">Find a Professional</h1>
             <div class="search-box">
-                <input id="searchInput" list="serviceList" placeholder="Search plumber, electrician, carpenter..."
-                    style="flex:2">
+                <input id="searchInput" placeholder="Search by service (e.g. Plumber)" list="serviceList">
                 <datalist id="serviceList"></datalist>
 
-                <input id="cityInput" list="cityList" placeholder="City (e.g. New York)" style="flex:1">
+                <input id="cityInput" placeholder="City (e.g. Springfield)" list="cityList">
                 <datalist id="cityList"></datalist>
+                <select id="ratingInput" style="max-width: 120px;">
+                    <option value="">Rating</option>
+                    <option value="4.0">4.0+</option>
+                    <option value="4.5">4.5+</option>
+                </select>
+                <input id="priceInput" type="number" placeholder="Max Price" style="max-width: 120px;">
+                <button class="book-btn" style="position:static; margin-top:5px; flex:0 0 auto;"
+                    onclick="search()">Search</button>
+                <button class="book-btn" style="position:static; margin-top:5px; flex:0 0 auto; background:#475569"
+                    onclick="toggleMapView()">Show Map</button>
+            </div>
 
-                <button onclick="search()">Search</button>
+            <!-- MAP CONTAINER -->
+            <div id="mapContainer"
+                style="display:none; width:100%; height:400px; margin-bottom:20px; border-radius:12px; z-index:0;">
             </div>
 
             <!-- Popular Categories -->
@@ -356,7 +488,7 @@
                     style="color:#22d3ee; cursor:pointer; font-size:14px; text-decoration:none;">View All Services →</a>
             </div>
             <div id="popularCategoriesGrid" class="categories-grid">
-                <p style="color:#666; font-size:14px">Loading categories...</p>
+                <p style="color:#666; font-size:14px">Initializing categories...</p>
             </div>
 
             <!-- Top Rated Professionals -->
@@ -375,11 +507,27 @@
             </div>
         </div>
 
+        <!-- MESSAGES SECTION -->
+        <div id="messages-section" class="section">
+            <h3 style="margin-bottom: 14px; color: #e2e8f0;">My Conversations</h3>
+            <div id="conversationsList">
+                <p style="color:#94a3b8">Loading conversations...</p>
+            </div>
+        </div>
+
         <!-- BOOKINGS SECTION -->
         <div id="bookings-section" class="section">
             <h3 style="margin-bottom: 14px; color: #e2e8f0;">My Bookings & Requests</h3>
             <div id="bookingsList">
                 <p style="color:#94a3b8">Loading...</p>
+            </div>
+        </div>
+
+        <!-- FAVORITES SECTION -->
+        <div id="favorites-section" class="section">
+            <h3 style="margin-bottom: 14px; color: #e2e8f0;">My Favorite Professionals</h3>
+            <div id="favoritesList">
+                <p style="color:#94a3b8">Loading favorites...</p>
             </div>
         </div>
 
@@ -400,6 +548,10 @@
                 </select>
             </div>
             <div class="field-group">
+                <div class="label">Address</div>
+                <textarea id="bookAddress" rows="2" placeholder="Street, City, Landmark..."></textarea>
+            </div>
+            <div class="field-group">
                 <div class="label">Notes / Issue Description</div>
                 <textarea id="bookNotes" rows="3" placeholder="Describe what you need..."></textarea>
             </div>
@@ -411,295 +563,565 @@
         </div>
     </div>
 
-    <script>
-        const userId = new URLSearchParams(window.location.search).get("userId");
-        let selectedProId = null;
+    <!-- REVIEW MODAL -->
+    <div class="modal-overlay" id="reviewModal">
+        <div class="modal">
+            <h3>Rate & Review</h3>
+            <div class="field-group">
+                <div class="label">Rating</div>
+                <select id="reviewRating">
+                    <option value="5">⭐⭐⭐⭐⭐ (Excellent)</option>
+                    <option value="4">⭐⭐⭐⭐ (Good)</option>
+                    <option value="3">⭐⭐⭐ (Average)</option>
+                    <option value="2">⭐⭐ (Poor)</option>
+                    <option value="1">⭐ (Terrible)</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <div class="label">Comment</div>
+                <textarea id="reviewComment" rows="3" placeholder="Share your experience..."></textarea>
+            </div>
 
-        if (!userId) {
-            alert("No userId passed, login again");
-            window.location.href = "/user-login.html";
-        } else {
-            loadSuggestions();
-            loadTopRated();
-            loadProfile();
-            loadCategories(); // New: Load dynamic categories
+            <div class="modal-actions">
+                <button class="cancel-btn" onclick="closeReviewModal()">Cancel</button>
+                <button onclick="submitReview()">Submit Review</button>
+            </div>
+        </div>
+        <!-- PAYMENT MODAL -->
+        <div class="modal-overlay" id="paymentModal">
+            <div class="modal">
+                <h3>Secure Payment</h3>
+                <p style="margin-bottom:15px; color:#94a3b8">Enter your card details to process payment.</p>
 
-            // Check for auto-search params from services page
-            const urlParams = new URLSearchParams(window.location.search);
-            const serviceParam = urlParams.get('service');
-            if (serviceParam) {
-                document.getElementById('searchInput').value = serviceParam;
-                // Wait a bit for page to settle then search
-                setTimeout(search, 500);
+                <div class="field-group">
+                    <div class="label">Card Number</div>
+                    <input type="text" placeholder="0000 0000 0000 0000" id="cardNumber">
+                </div>
+
+                <div style="display:flex; gap:10px">
+                    <div class="field-group" style="flex:1">
+                        <div class="label">Expiry</div>
+                        <input type="text" placeholder="MM/YY" id="cardExpiry">
+                    </div>
+                    <div class="field-group" style="flex:1">
+                        <div class="label">CVV</div>
+                        <input type="password" placeholder="123" id="cardCvv">
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button class="cancel-btn" onclick="closePaymentModal()">Cancel</button>
+                    <button id="payConfirmBtn" onclick="confirmPayment()" style="background:#22c55e">Pay Now</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SPINNER -->
+        <div class="modal-overlay" id="loadingSpinner">
+            <div style="color:white; font-size:20px; text-align:center">
+                <div class="spinner"
+                    style="border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px auto;">
+                </div>
+                Processing Payment...
+            </div>
+        </div>
+        <style>
+            @keyframes spin {
+                0% {
+                    transform: rotate(0deg);
+                }
+
+                100% {
+                    transform: rotate(360deg);
+                }
             }
-        }
+        </style>
 
-        function getEmoji(service) {
-            const map = {
-                'Plumber': '🔧', 'Electrician': '⚡', 'Carpenter': '🪚',
-                'Mechanic': '🚗', 'Tutor': '📚', 'Cleaner': '🧹',
-                'Painter': '🎨', 'Gardener': '🌿', 'Chef': '👨‍🍳',
-                'Driver': '🚕', 'Photographer': '📸'
-            };
-            return map[service] || '🛠️';
-        }
+        <script>
+            console.log("Main Script starting...");
+            const userId = new URLSearchParams(window.location.search).get("userId");
+            let selectedProId = null;
+            let selectedBookingIdForReview = null;
+            let selectedProIdForReview = null;
+            let favoriteIds = new Set(); // Initialize favoriteIds here
 
-        async function loadCategories() {
-            try {
-                const res = await fetch('/professionals/services');
-                const services = await res.json();
-                const box = document.getElementById('popularCategoriesGrid');
-                box.innerHTML = '';
+            // Map Variables
+            let map = null;
+            let isMapVisible = false;
+            let markers = [];
 
-                // Show only first 8 as "Popular"
-                services.slice(0, 8).forEach(s => {
-                    box.innerHTML += `
+            function toggleMapView() {
+                const container = document.getElementById('mapContainer');
+                const btn = document.querySelector('button[onclick="toggleMapView()"]');
+                isMapVisible = !isMapVisible;
+
+                if (isMapVisible) {
+                    container.style.display = 'block';
+                    btn.innerText = 'Hide Map';
+                    if (!map) initMap();
+                    // trigger search to populate map if we already have results? 
+                    // ideally search() refetches, but simple is ok.
+                    search();
+                } else {
+                    container.style.display = 'none';
+                    btn.innerText = 'Show Map';
+                }
+            }
+
+            function initMap() {
+                map = L.map('mapContainer').setView([20.5937, 78.9629], 5);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '© OpenStreetMap'
+                }).addTo(map);
+            }
+
+            function updateMap(pros) {
+                if (!map) return;
+
+                // Clear existing markers
+                markers.forEach(m => map.removeLayer(m));
+                markers = [];
+
+                if (!pros || pros.length === 0) return;
+
+                const bounds = L.latLngBounds();
+
+                pros.forEach(p => {
+                    if (p.latitude && p.longitude) {
+                        const marker = L.marker([p.latitude, p.longitude])
+                            .bindPopup(`<b>${p.name}</b><br>${p.serviceType}<br>Rating: ${p.rating ? p.rating.toFixed(1) : 'N/A'}`)
+                            .addTo(map);
+                        markers.push(marker);
+                        bounds.extend([p.latitude, p.longitude]);
+                    }
+                });
+
+                if (markers.length > 0) {
+                    map.fitBounds(bounds, { padding: [50, 50] });
+                }
+            }
+
+            if (!userId) {
+                alert("No userId passed, login again");
+                window.location.href = "/user-login.html";
+            } else {
+                localStorage.setItem('userId', userId); // Ensure it's set for chat
+                loadSuggestions();
+                loadTopRated();
+                loadProfile();
+                loadCategories(); // New: Load dynamic categories
+                loadFavorites(); // Load favorites on startup
+
+                // Check for auto-search params from services page
+                const urlParams = new URLSearchParams(window.location.search);
+                const serviceParam = urlParams.get('service');
+                if (serviceParam) {
+                    document.getElementById('searchInput').value = serviceParam;
+                    // Wait a bit for page to settle then search
+                    setTimeout(search, 500);
+                }
+            }
+
+            function getEmoji(service) {
+                const map = {
+                    'Plumber': '🔧', 'Electrician': '⚡', 'Carpenter': '🪚',
+                    'Mechanic': '🚗', 'Tutor': '📚', 'Cleaner': '🧹',
+                    'Painter': '🎨', 'Gardener': '🌿', 'Chef': '👨‍🍳',
+                    'Driver': '🚕', 'Photographer': '📸'
+                };
+                return map[service] || '🛠️';
+            }
+
+            async function loadCategories() {
+                try {
+                    const res = await fetch('/professionals/services');
+                    const services = await res.json();
+                    const box = document.getElementById('popularCategoriesGrid');
+                    box.innerHTML = '';
+
+                    // Show only first 8 as "Popular"
+                    services.slice(0, 8).forEach(s => {
+                        box.innerHTML += `
                     <div class="category-card" onclick="searchCategory('${s}')">
                         <span class="category-icon">${getEmoji(s)}</span>
                         <span class="category-name">${s}</span>
                     </div>
                     `;
-                });
-            } catch (e) { console.error(e); }
-        }
-
-        function viewAllServices() {
-            window.location.href = `/services.html?userId=${userId}`;
-        }
-
-        async function loadProfile() {
-            try {
-                const res = await fetch(`/users/${userId}`);
-                if (res.ok) {
-                    const u = await res.json();
-                    document.getElementById('userName').value = u.name || "";
-                    document.getElementById('userPhone').value = u.phone || "";
-                    document.getElementById('userCity').value = u.city || "";
+                    });
+                } catch (e) {
+                    console.error(e);
+                    document.getElementById('popularCategoriesGrid').innerHTML = '<p style="color:red">Error: ' + e.message + '</p>';
                 }
-            } catch (e) { console.error(e); }
-        }
+            }
 
-        async function saveProfile() {
-            const body = {
-                name: document.getElementById('userName').value,
-                phone: document.getElementById('userPhone').value,
-                city: document.getElementById('userCity').value
-            };
-            const res = await fetch(`/users/${userId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
-            if (res.ok) alert("Profile Saved!");
-            else alert("Failed to save profile");
-        }
+            function viewAllServices() {
+                window.location.href = `/services.html?userId=${userId}`;
+            }
 
-        async function loadTopRated() {
-            try {
-                const res = await fetch('/professionals/top-rated');
-                const pros = await res.json();
-                const box = document.getElementById('topRatedList');
-                box.innerHTML = '';
+            async function loadProfile() {
+                try {
+                    const res = await fetch(`/users/${userId}`);
+                    if (res.ok) {
+                        const u = await res.json();
+                        document.getElementById('userName').value = u.name || "";
+                        document.getElementById('userPhone').value = u.phone || "";
+                        document.getElementById('userCity').value = u.city || "";
+                    }
+                } catch (e) { console.error(e); }
+            }
 
-                pros.forEach(p => {
-                    box.innerHTML += `
+            async function saveProfile() {
+                const body = {
+                    name: document.getElementById('userName').value,
+                    phone: document.getElementById('userPhone').value,
+                    city: document.getElementById('userCity').value
+                };
+                const res = await fetch(`/users/${userId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                if (res.ok) alert("Profile Saved!");
+                else alert("Failed to save profile");
+            }
+
+            async function loadFavorites() {
+                try {
+                    const res = await fetch(`/users/${userId}/favorites`);
+                    if (res.ok) {
+                        const pros = await res.json();
+                        favoriteIds.clear();
+                        pros.forEach(p => favoriteIds.add(p.id));
+                    }
+                } catch (e) {
+                    console.error("Failed to load favorites", e);
+                }
+            }
+
+            async function loadTopRated() {
+                try {
+                    const res = await fetch('/professionals/top-rated');
+                    const pros = await res.json();
+                    const box = document.getElementById('topRatedList');
+                    box.innerHTML = '';
+
+                    pros.forEach(p => {
+                        box.innerHTML += `
                     <div class="category-card" style="text-align:left" onclick="viewProfile(${p.id})">
                         <div style="font-size:16px; font-weight:600; color:#22d3ee">${p.name}</div>
                         <div style="font-size:12px; color:#666; margin-bottom:5px">${p.serviceType} in ${p.city}</div>
                         <div class="badge CONFIRMED" style="background:#facc15; color:#713f12">⭐ ${p.rating ? p.rating.toFixed(1) : 'New'}</div>
                     </div>
                     `;
-                });
-            } catch (e) {
-                console.error(e);
-            }
-        }
-
-        function viewProfile(proId) {
-            window.location.href = `/professional-profile.html?id=${proId}&userId=${userId}`;
-        }
-
-        async function loadSuggestions() {
-            try {
-                const sRes = await fetch('/professionals/services');
-                const services = await sRes.json();
-                const sList = document.getElementById('serviceList');
-                services.forEach(s => {
-                    let opt = document.createElement('option');
-                    opt.value = s;
-                    sList.appendChild(opt);
-                });
-
-                const cRes = await fetch('/professionals/cities');
-                const cities = await cRes.json();
-                const cList = document.getElementById('cityList');
-                cities.forEach(c => {
-                    let opt = document.createElement('option');
-                    opt.value = c;
-                    cList.appendChild(opt);
-                });
-            } catch (e) {
-                console.error("Failed to load suggestions", e);
-            }
-        }
-
-        function switchTab(tab) {
-            // Update Tab UI
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            if (tab === 'search') document.querySelector('.tab:nth-child(1)').classList.add('active');
-            else if (tab === 'bookings') document.querySelector('.tab:nth-child(2)').classList.add('active');
-            else document.querySelector('.tab:nth-child(3)').classList.add('active');
-
-            // Show Section
-            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-            document.getElementById(tab + '-section').classList.add('active');
-
-            if (tab === 'bookings') {
-                loadBookings();
-            }
-        }
-
-        /* --- SEARCH LOGIC --- */
-        async function search() {
-            const s = document.getElementById("searchInput").value.trim();
-            const c = document.getElementById("cityInput").value.trim();
-
-            const res = await fetch(`/professionals/search?serviceType=${s}&city=${c}`);
-            const pros = await res.json();
-
-            const box = document.getElementById("proList");
-            box.innerHTML = "";
-
-            if (pros.length === 0) {
-                box.innerHTML = "<p style='color:#ef4444'>No professionals found matching criteria.</p>";
-                return;
-            }
-
-            pros.forEach(p => {
-                box.innerHTML += `
-                <div class="card">
-                    <div class="title">${p.name} <span style="font-size:14px; color:#facc15">⭐ ${p.rating ? p.rating.toFixed(1) : ''}</span></div>
-                    <div class="small">Service: ${p.serviceType}</div>
-                    <div class="small">City: ${p.city}</div>
-                    <div class="small">Experience: ${p.experienceYears || 0} Years</div>
-                    <button class="book-btn" onclick="viewProfile(${p.id})">View Profile</button>
-                </div>
-                `;
-            });
-        }
-
-        /* --- BOOKING LOGIC --- */
-        function openBookingModal(proId) {
-            selectedProId = proId;
-            document.getElementById('bookingModal').style.display = 'flex';
-        }
-
-        function closeModal() {
-            document.getElementById('bookingModal').style.display = 'none';
-            selectedProId = null;
-        }
-
-        async function confirmBooking() {
-            const date = document.getElementById('bookDate').value;
-            const time = document.getElementById('bookTime').value;
-            const notes = document.getElementById('bookNotes').value;
-
-            if (!date || !time) {
-                alert("Please select date and time");
-                return;
-            }
-
-            const body = {
-                userId: userId,
-                professionalId: selectedProId,
-                date: date,
-                timeSlot: time,
-                notes: notes,
-                status: "PENDING"
-            };
-
-            try {
-                const res = await fetch("/bookings/create", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(body)
-                });
-
-                if (res.ok) {
-                    alert("Booking requested successfully!");
-                    closeModal();
-                    switchTab('bookings');
-                } else if (res.status === 409) {
-                    alert("This slot was just taken! Please choose another.");
-                    loadSlots(); // refresh slots
-                } else {
-                    alert("Failed to create booking");
+                    });
+                } catch (e) {
+                    console.error(e);
+                    document.getElementById('topRatedList').innerHTML = '<p style="color:red">Error: ' + e.message + '</p>';
                 }
-            } catch (e) {
-                console.error(e);
-                alert("Error creating booking");
             }
-        }
 
-        async function loadSlots() {
-            const date = document.getElementById('bookDate').value;
-            const timeSelect = document.getElementById('bookTime');
-            timeSelect.innerHTML = '<option value="">Loading...</option>';
+            function viewProfile(proId) {
+                window.location.href = `/professional-profile.html?id=${proId}&userId=${userId}`;
+            }
 
-            if (!date) return;
-
-            // Generate slots 9am to 5pm
-            const allSlots = [
-                "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"
-            ];
-
-            try {
-                const res = await fetch(`/bookings/busy-slots?professionalId=${selectedProId}&date=${date}`);
-                const busyBookings = await res.json();
-                const busySlots = busyBookings.map(b => b.timeSlot);
-
-                timeSelect.innerHTML = '<option value="">Select Time</option>';
-                allSlots.forEach(slot => {
-                    if (busySlots.includes(slot)) {
-                        timeSelect.innerHTML += `<option value="${slot}" disabled>${slot} (Busy)</option>`;
-                    } else {
-                        timeSelect.innerHTML += `<option value="${slot}">${slot}</option>`;
+            async function loadSuggestions() {
+                try {
+                    const sRes = await fetch('/professionals/services');
+                    const services = await sRes.json();
+                    const sList = document.getElementById('serviceList');
+                    if (sList) { // Check if sList exists (it's removed in the new HTML)
+                        services.forEach(s => {
+                            let opt = document.createElement('option');
+                            opt.value = s;
+                            sList.appendChild(opt);
+                        });
                     }
-                });
-            } catch (e) { console.error(e); }
-        }
 
-        async function loadBookings() {
-            const box = document.getElementById("bookingsList");
-            box.innerHTML = "<p>Loading...</p>";
 
-            try {
-                const res = await fetch(`/bookings/user/${userId}`);
-                if (!res.ok) throw new Error("Failed to load");
-                const bookings = await res.json();
+                    const cRes = await fetch('/professionals/cities');
+                    const cities = await cRes.json();
+                    const cList = document.getElementById('cityList');
+                    if (cList) { // Check if cList exists (it's removed in the new HTML)
+                        cities.forEach(c => {
+                            let opt = document.createElement('option');
+                            opt.value = c;
+                            cList.appendChild(opt);
+                        });
+                    }
+                } catch (e) {
+                    console.error("Failed to load suggestions", e);
+                }
+            }
 
-                box.innerHTML = "";
-                if (bookings.length === 0) {
-                    box.innerHTML = "<p>No bookings found.</p>";
+            function switchTab(tab) {
+                document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+
+                // Handle both div.tab and button.tab-btn
+                const targetTab = document.querySelector(`.tab[onclick="switchTab('${tab}')"]`) ||
+                    document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`);
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                }
+
+                document.getElementById(tab + '-section').classList.add('active');
+
+                if (tab === 'bookings') loadBookings();
+                if (tab === 'messages') loadConversations();
+                if (tab === 'favorites') renderFavoritesTab();
+            }
+
+            async function loadConversations() {
+                const box = document.getElementById("conversationsList");
+                box.innerHTML = "<p>Loading...</p>";
+                try {
+                    const res = await fetch(`/conversations/${userId}`);
+                    const convos = await res.json();
+
+                    box.innerHTML = '';
+                    if (convos.length === 0) {
+                        box.innerHTML = "<p style='color:#94a3b8'>No conversations yet. Start chatting with a professional!</p>";
+                        return;
+                    }
+
+                    convos.forEach(c => {
+                        box.innerHTML += `
+                    <div class="card" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center;"
+                         onclick="window.location.href='chat.html?recipientId=${c.id}'">
+                        <div class="title" style="font-size:16px;">${c.name}</div>
+                        <div class="small" style="color:#22d3ee">Open Chat →</div>
+                    </div>
+                    `;
+                    });
+                } catch (e) { console.error(e); }
+            }
+
+
+            /* --- SEARCH LOGIC --- */
+            async function search() {
+                const s = document.getElementById("searchInput").value.trim();
+                const c = document.getElementById("cityInput").value.trim();
+                const r = document.getElementById("ratingInput").value;
+                const p = document.getElementById("priceInput").value;
+
+                let query = `serviceType=${s}&city=${c}`;
+                if (r) query += `&minRating=${r}`;
+                if (p) query += `&maxPrice=${p}`;
+
+                const res = await fetch(`/professionals/search?${query}`);
+                const pros = await res.json();
+                if (isMapVisible && map) updateMap(pros);
+
+                renderProList(pros, document.getElementById("proList"));
+            }
+
+            function renderProList(pros, container) {
+                container.innerHTML = "";
+
+                if (pros.length === 0) {
+                    container.innerHTML = "<p style='color:#ef4444'>No professionals found matching criteria.</p>";
                     return;
                 }
 
-                bookings.forEach(b => {
-                    const statusClass = b.status ? b.status : 'PENDING';
-                    const paymentStatus = b.paymentStatus || 'UNPAID';
-                    const totalAmount = b.totalAmount ? b.totalAmount.toFixed(2) : '0.00';
+                pros.forEach(p => {
+                    const isFav = favoriteIds.has(p.id);
+                    container.innerHTML += `
+                <div class="card">
+                    <button class="favorite-btn ${isFav ? 'active' : ''}" onclick="toggleFavorite(${p.id}, this)">♥</button>
+                    <div class="title">${p.name} <span style="font-size:14px; color:#facc15">⭐ ${p.rating ? p.rating.toFixed(1) : ''}</span></div>
+                    <div class="small">Service: ${p.serviceType}</div>
+                    <div class="small">City: ${p.city}</div>
+                    <div class="small">Price: ₹${p.hourlyRate}/hr</div>
+                    <div class="small">Experience: ${p.experienceYears || 0} Years</div>
+                    <button class="book-btn" onclick="viewProfile(${p.id})">View Profile</button>
+                    <button class="book-btn" onclick="window.location.href='chat.html?recipientId=${p.userId}'" style="background-color: #64748b; margin-left: 5px;">Chat</button>
+                </div>
+                `;
+                });
+            }
 
-                    // Show Pay Now button only if booking is PENDING and UNPAID
-                    const payButton = (statusClass === 'PENDING' && paymentStatus === 'UNPAID')
-                        ? `<button class="book-btn" style="background:#22d3ee; top:auto; bottom:16px;" onclick="payNow(${b.id})">Pay Now ₹${totalAmount}</button>`
-                        : '';
+            async function toggleFavorite(proId, btn) {
+                try {
+                    if (favoriteIds.has(proId)) {
+                        // Remove
+                        const res = await fetch(`/users/${userId}/favorites/${proId}`, { method: 'DELETE' });
+                        if (res.ok) {
+                            favoriteIds.delete(proId);
+                            if (btn) btn.classList.remove('active');
+                            // If on favorites tab, refresh it
+                            if (document.getElementById('favorites-section').classList.contains('active')) {
+                                renderFavoritesTab();
+                            }
+                        } else {
+                            alert("Failed to remove from favorites.");
+                        }
+                    } else {
+                        // Add
+                        const res = await fetch(`/users/${userId}/favorites/${proId}`, { method: 'POST' });
+                        if (res.ok) {
+                            favoriteIds.add(proId);
+                            if (btn) btn.classList.add('active');
+                        } else {
+                            alert("Failed to add to favorites.");
+                        }
+                    }
+                } catch (e) {
+                    console.error("Error updating favorites:", e);
+                    alert("Error updating favorites.");
+                }
+            }
 
-                    const paymentBadge = paymentStatus === 'PAID'
-                        ? '<span class="badge CONFIRMED" style="margin-left:8px">PAID</span>'
-                        : '<span class="badge PENDING" style="margin-left:8px">UNPAID</span>';
+            async function renderFavoritesTab() {
+                const list = document.getElementById('favoritesList');
+                list.innerHTML = "<p>Loading...</p>";
+                await loadFavorites(); // refresh list
 
-                    box.innerHTML += `
-                    <div class="card" style="padding-bottom:${payButton ? '60px' : '16px'}">
+                try {
+                    const res = await fetch(`/users/${userId}/favorites`);
+                    const pros = await res.json();
+
+                    if (pros.length === 0) {
+                        list.innerHTML = "<p>No favorites yet.</p>";
+                        return;
+                    }
+
+                    // Note: favoritesList is a block div, let's styling it as grid
+                    list.style.display = 'grid';
+                    list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(300px, 1fr))';
+                    list.style.gap = '20px';
+
+                    renderProList(pros, list);
+                } catch (e) {
+                    console.error(e);
+                    list.innerHTML = "<p style='color:red'>Failed to load favorites.</p>";
+                }
+            }
+
+            /* --- BOOKING LOGIC --- */
+            function openBookingModal(proId) {
+                selectedProId = proId;
+                document.getElementById('bookingModal').style.display = 'flex';
+            }
+
+            function closeModal() {
+                document.getElementById('bookingModal').style.display = 'none';
+                selectedProId = null;
+            }
+
+            async function confirmBooking() {
+                const date = document.getElementById('bookDate').value;
+                const time = document.getElementById("bookTime").value;
+                const notes = document.getElementById("bookNotes").value;
+                const address = document.getElementById("bookAddress").value;
+
+                if (!date || !time) {
+                    alert("Please select date and time");
+                    return;
+                }
+                if (!address) {
+                    alert("Please enter your address so the professional can find you.");
+                    return;
+                }
+
+                const body = {
+                    userId: userId,
+                    professionalId: selectedProId,
+                    date: date,
+                    timeSlot: time,
+                    notes: notes,
+                    address: address,
+                    status: "PENDING"
+                };
+
+                try {
+                    const res = await fetch("/bookings/create", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body)
+                    });
+
+                    if (res.ok) {
+                        alert("Booking requested successfully!");
+                        closeModal();
+                        switchTab('bookings');
+                    } else if (res.status === 409) {
+                        alert("This slot was just taken! Please choose another.");
+                        loadSlots(); // refresh slots
+                    } else {
+                        alert("Failed to create booking");
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert("Error creating booking");
+                }
+            }
+
+            async function loadSlots() {
+                const date = document.getElementById('bookDate').value;
+                const timeSelect = document.getElementById('bookTime');
+                timeSelect.innerHTML = '<option value="">Loading...</option>';
+
+                if (!date) return;
+
+                // Generate slots 9am to 5pm
+                const allSlots = [
+                    "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"
+                ];
+
+                try {
+                    const res = await fetch(`/bookings/busy-slots?professionalId=${selectedProId}&date=${date}`);
+                    const busyBookings = await res.json();
+                    const busySlots = busyBookings.map(b => b.timeSlot);
+
+                    timeSelect.innerHTML = '<option value="">Select Time</option>';
+                    allSlots.forEach(slot => {
+                        if (busySlots.includes(slot)) {
+                            timeSelect.innerHTML += `<option value="${slot}" disabled>${slot} (Busy)</option>`;
+                        } else {
+                            timeSelect.innerHTML += `<option value="${slot}">${slot}</option>`;
+                        }
+                    });
+                } catch (e) { console.error(e); }
+            }
+
+            async function loadBookings() {
+                const box = document.getElementById("bookingsList");
+                box.innerHTML = "<p>Loading...</p>";
+
+                try {
+                    const res = await fetch(`/bookings/user/${userId}`);
+                    if (!res.ok) throw new Error("Failed to load");
+                    const bookings = await res.json();
+
+                    box.innerHTML = "";
+                    if (bookings.length === 0) {
+                        box.innerHTML = "<p>No bookings found.</p>";
+                        return;
+                    }
+
+                    bookings.forEach(b => {
+                        const statusClass = b.status ? b.status : 'PENDING';
+                        const paymentStatus = b.paymentStatus || 'UNPAID';
+                        const totalAmount = b.totalAmount ? b.totalAmount.toFixed(2) : '0.00';
+
+                        // Show Pay Now button only if booking is CONFIRMED and UNPAID
+                        const payButton = (statusClass === 'CONFIRMED' && paymentStatus === 'UNPAID')
+                            ? `<button class="book-btn" style="background:#22d3ee; top:auto; bottom:16px;" onclick="payNow(${b.id}, ${b.totalAmount || 0})">Pay Now ₹${totalAmount}</button>`
+                            : '';
+
+                        // Show Review button if COMPLETED
+                        const reviewButton = (statusClass === 'COMPLETED')
+                            ? `<button class="book-btn" style="background:#facc15; color:#713f12; top:auto; bottom:16px;" onclick="openReviewModal(${b.id}, ${b.professionalId})">★ Rate</button>`
+                            : '';
+
+                        const paymentBadge = paymentStatus === 'PAID'
+                            ? '<span class="badge CONFIRMED" style="margin-left:8px">PAID</span>'
+                            : '<span class="badge PENDING" style="margin-left:8px">UNPAID</span>';
+
+                        box.innerHTML += `
+                    <div class="card" style="padding-bottom:${payButton || reviewButton ? '60px' : '16px'}">
                         <div class="title">Booking #${b.id}</div>
                         <div class="small">Date: ${b.date || 'N/A'} at ${b.timeSlot || 'N/A'}</div>
                         <div class="small">Amount: ₹${totalAmount}</div>
@@ -709,28 +1131,114 @@
                             ${paymentBadge}
                         </div>
                         ${payButton}
+                        ${reviewButton}
                     </div>
                     `;
-                });
-            } catch (e) {
-                console.error(e);
-                box.innerHTML = "<p style='color:red'>Failed to load bookings.</p>";
+                    });
+                } catch (e) {
+                    console.error(e);
+                    box.innerHTML = "<p style='color:red'>Failed to load bookings.</p>";
+                }
             }
-        }
 
-        function payNow(bookingId) {
-            window.location.href = `/payment.html?bookingId=${bookingId}`;
-        }
+            function payNow(bookingId) {
+                window.location.href = `/payment.html?bookingId=${bookingId}`;
+            }
 
-        function searchCategory(category) {
-            document.getElementById('searchInput').value = category;
-            search();
-        }
+            /* --- REVIEW LOGIC --- */
+            function openReviewModal(bookingId, proId) {
+                selectedBookingIdForReview = bookingId;
+                selectedProIdForReview = proId;
+                document.getElementById('reviewModal').style.display = 'flex';
+            }
 
-        function logout() {
-            window.location.href = "/user-login.html";
-        }
-    </script>
+            function closeReviewModal() {
+                document.getElementById('reviewModal').style.display = 'none';
+                selectedBookingIdForReview = null;
+                selectedProIdForReview = null;
+            }
+
+            async function submitReview() {
+                const rating = document.getElementById('reviewRating').value;
+                const comment = document.getElementById('reviewComment').value;
+
+                const body = {
+                    bookingId: selectedBookingIdForReview,
+                    professionalId: selectedProIdForReview,
+                    userId: userId,
+                    rating: parseInt(rating),
+                    comment: comment
+                };
+
+                try {
+                    const res = await fetch('/api/reviews', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                    if (res.ok) {
+                        alert("Review Submitted! Thank you.");
+                        closeReviewModal();
+                    } else {
+                        alert("Failed to submit review");
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert("Error submitting review");
+                }
+            }
+
+            /* --- PAYMENT LOGIC --- */
+            let paymentBookingId = null;
+            let paymentAmount = 0;
+
+            function payNow(bookingId, amount) {
+                paymentBookingId = bookingId;
+                paymentAmount = amount;
+                document.getElementById('paymentModal').style.display = 'flex';
+            }
+
+            function closePaymentModal() {
+                document.getElementById('paymentModal').style.display = 'none';
+            }
+
+            async function confirmPayment() {
+                const cardNum = document.getElementById('cardNumber').value;
+                if (!cardNum) { alert("Please enter a card number"); return; }
+
+                closePaymentModal();
+                document.getElementById('loadingSpinner').style.display = 'flex';
+
+                try {
+                    const res = await fetch('/payments/process', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ bookingId: paymentBookingId, amount: paymentAmount })
+                    });
+                    const data = await res.json();
+
+                    document.getElementById('loadingSpinner').style.display = 'none';
+
+                    if (data.success) {
+                        alert("Payment Successful! Funds held in escrow.");
+                        loadBookings();
+                    } else {
+                        alert(data.message); // Card Declined
+                    }
+                } catch (e) {
+                    console.error(e);
+                    document.getElementById('loadingSpinner').style.display = 'none';
+                    alert("Payment Error: " + e.message);
+                }
+            }
+
+            function searchCategory(category) {
+                document.getElementById('searchInput').value = category;
+                search();
+            }
+
+
+        </script>
 </body>
 
 </html>

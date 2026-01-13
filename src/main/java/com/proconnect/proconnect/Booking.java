@@ -21,6 +21,7 @@ public class Booking {
     private Double totalAmount;
     private String paymentStatus;  // UNPAID / PAID
     private String notes;          // optional
+    private String address;        // Service address
 
     // getters & setters
     public Long getId() { return id; }
@@ -49,4 +50,7 @@ public class Booking {
 
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
 }

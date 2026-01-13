@@ -15,18 +15,26 @@ public class Professional {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private Long userId; // Link to User entity
+
     private String name;
     private String email;
     private String phone;
     private String serviceType; // plumber, electrician, tutor...
     private String city;
     private Double hourlyRate = 0.0;
+    private Double latitude;
+    private Double longitude;
 
     @jakarta.persistence.Column(length = 500)
     private String description;
     private Double rating;
     private int experienceYears;
     private int reviewsCount;
+    private boolean isVerified = false;
+
+    public boolean isVerified() { return isVerified; }
+    public void setVerified(boolean verified) { isVerified = verified; }
     
     @ElementCollection
     private List<String> photos = new ArrayList<>();
@@ -47,6 +55,9 @@ public class Professional {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
 
@@ -64,4 +75,10 @@ public class Professional {
 
     public Double getHourlyRate() { return hourlyRate; }
     public void setHourlyRate(Double hourlyRate) { this.hourlyRate = hourlyRate; }
+
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
+
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
 }
